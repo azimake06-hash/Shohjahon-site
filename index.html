@@ -2,436 +2,144 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>O‘rozov Shohjahon</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-            background: #101827;
-            color: white;
-            text-align: center;
-        }
-
-        .container {
-            max-width: 650px;
-            margin: auto;
-        }
-
-        h1 {
-            color: #38bdf8;
-            font-size: 32px;
-        }
-
-        h2 {
-            color: #facc15;
-        }
-
-        p {
-            color: #d1d5db;
-            line-height: 1.6;
-        }
-
-        .xizmat {
-            background: #1e293b;
-            padding: 20px;
-            margin: 15px 0;
-            border-radius: 15px;
-            border: 1px solid #334155;
-        }
-
-        .telegram {
-            display: inline-block;
-            background: #229ED9;
-            color: white;
-            padding: 15px 25px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: bold;
-            margin-top: 15px;
-        }
-
-        footer {
-            margin-top: 35px;
-            color: #94a3b8;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHOHJAHON Digital Studio</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;
+ background:#0b1020;color:white;
+}
+header{
+ padding:22px 16px;text-align:center;
+ background:linear-gradient(135deg,#151d40,#49228c,#1269a8);
+}
+.logo{font-size:14px;letter-spacing:3px;color:#b9c8ff}
+h1{font-size:32px;margin:14px 0}
+header p{color:#e0e7ff;line-height:1.6}
+.container{max-width:950px;margin:auto;padding:22px 16px}
+h2{text-align:center;color:#a9baff;margin:30px 0 20px}
+.hero{
+ text-align:center;padding:28px 18px;
+ background:#151d35;border:1px solid #34436d;
+ border-radius:20px;margin-top:20px;
+}
+.hero p{color:#cbd5e1;line-height:1.7}
+.services{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+ gap:15px;
+}
+.card{
+ background:#151d35;padding:22px;border-radius:17px;
+ border:1px solid #34436d;
+}
+.card .emoji{font-size:35px}
+.card h3{color:#b9c8ff}
+.card p{color:#cbd5e1;line-height:1.6}
+.price{font-size:21px;font-weight:bold;color:#55e6b0}
+.btn{
+ display:inline-block;padding:14px 22px;border-radius:12px;
+ background:linear-gradient(90deg,#6d4aff,#168bdb);
+ color:white;text-decoration:none;font-weight:bold;
+ margin:8px 5px;
+}
+.btn:hover{opacity:.85}
+.free{
+ text-align:center;padding:22px;background:#123c35;
+ border:1px solid #287d68;border-radius:16px;margin-top:25px;
+}
+.free h3{color:#6fffc5}
+.ai{
+ background:#151d35;border:1px solid #5265a0;
+ border-radius:18px;padding:22px;text-align:center;
+ margin-top:25px;
+}
+.ai p{color:#cbd5e1;line-height:1.6}
+.contact{text-align:center;padding:25px}
+footer{text-align:center;color:#8995b5;padding:25px;font-size:13px}
+</style>
 </head>
-
 <body>
-    <div class="container">
 
-        <h1>O‘rozov Shohjahon</h1>
+<header>
+ <div class="logo">SHOHJAHON DIGITAL STUDIO</div>
+ <h1>Raqamli kelajak sari!</h1>
+ <p>Reklama, dasturlash, sun’iy intellekt va professional dizayn xizmatlari.</p>
+ <a class="btn" href="https://t.me/Shohjahonrek">Bog‘lanish</a>
+</header>
+
+<div class="container">
+
+ <section class="hero">
+  <h2>Xush kelibsiz!</h2>
+  <p>
+   Biz sizning g‘oyalaringizni zamonaviy raqamli yechimlarga aylantiramiz.
+   Sifatli xizmat, qulay narx va ishonchli hamkorlik!
+  </p>
+  <a class="btn" href="https://t.me/ShohjahonDigitalBot">Bot orqali buyurtma</a>
+ </section>
+
+ <h2>Bizning xizmatlarimiz</h2>
+
+ <section class="services">
+  <div class="card">
+   <div class="emoji">📢</div>
+   <h3>Reklama xizmati</h3>
+   <p>Reklama matnlari, bannerlar va biznesingiz uchun targ‘ibot yechimlari.</p>
+   <div class="price">20 000 so‘mdan</div>
+  </div>
+
+  <div class="card">
+   <div class="emoji">💻</div>
+   <h3>Dasturlash</h3>
+   <p>Saytlar, Telegram botlar va turli raqamli loyihalar yaratish.</p>
+   <div class="price">20 000 so‘mdan</div>
+  </div>
+
+  <div class="card">
+   <div class="emoji">🤖</div>
+   <h3>AI xizmati</h3>
+   <p>Sun’iy intellekt yordamchilari, aqlli yechimlar va avtomatlashtirish.</p>
+   <div class="price">15 000 so‘mdan</div>
+  </div>
+
+  <div class="card">
+   <div class="emoji">🎨</div>
+   <h3>Rasmlar dizayni</h3>
+   <p>Logo, poster, banner va rasmlarni chiroyli bezash.</p>
+   <div class="price">15 000 so‘mdan</div>
+  </div>
+ </section>
+
+ <section class="free">
+  <h3>🎁 Birinchi AI yordami BEPUL!</h3>
+  <p>Birinchi murojaatingizda AI yordamchisidan bepul maslahat oling.</p>
+ </section>
+
+ <section class="ai">
+  <div style="font-size:42px">🧠</div>
+  <h2>AI yordamchi</h2>
+  <p>
+   Sun’iy intellekt sizga xizmat tanlash, g‘oyalarni rivojlantirish
+   va savollaringizga javob topishda yordam beradi.
+  </p>
+  <p>Pullik yordamdan oldin narx ko‘rsatiladi. Buyurtma va muhim qarorlar Shohjahon tasdig‘idan o‘tadi.</p>
+  <a class="btn" href="https://t.me/ShohjahonDigitalBot">AI botni ochish</a>
+ </section>
+
+ <section class="contact">
+  <h2>Biz bilan bog‘laning</h2>
+  <p>Buyurtma berish yoki savol yo‘llash uchun Telegram orqali yozing.</p>
+  <a class="btn" href="https://t.me/Shohjahonrek">Shohjahon bilan bog‘lanish</a>
+  <a class="btn" href="https://t.me/ShohjahonDigitalBot">Telegram bot</a>
+ </section>
+
+</div>
+
+<footer>
+ © 2026 SHOHJAHON Digital Studio. Barcha huquqlar himoyalangan.
+</footer>
 
-        <h2>Xush kelibsiz!</h2>
-
-        <p>
-            Men sizga zamonaviy raqamli xizmatlarni
-            taklif qilaman. Sifatli va chiroyli xizmatlar!
-        </p>
-
-        <div class="xizmat">
-            <h2>📱 QR-kod yaratish</h2>
-            <p>Instagram, Telegram va boshqa havolalar uchun QR-kodlar.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>🎨 Reklama dizayni</h2>
-            <p>Chiroyli reklama rasmlari va dizaynlar tayyorlash.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>💻 Sayt yaratish</h2>
-            <p>Telefon va kompyuter uchun zamonaviy saytlar yaratish.</p>
-        </div>
-
-        <h2>Biz bilan bog‘laning</h2>
-
-        <a class="telegram"
-           href="https://t.me/Shohjahonrek"
-           target="_blank"
-           rel="noopener noreferrer">
-            Telegram orqali bog‘lanish
-        </a>
-
-        <footer>
-            <p>© 2026 O‘rozov Shohjahon</p>
-        </footer>
-
-    </div>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>O‘rozov Shohjahon</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-            background: #101827;
-            color: white;
-            text-align: center;
-        }
-
-        .container {
-            max-width: 650px;
-            margin: auto;
-        }
-
-        h1 {
-            color: #38bdf8;
-            font-size: 32px;
-        }
-
-        h2 {
-            color: #facc15;
-        }
-
-        p {
-            color: #d1d5db;
-            line-height: 1.6;
-        }
-
-        .xizmat {
-            background: #1e293b;
-            padding: 20px;
-            margin: 15px 0;
-            border-radius: 15px;
-            border: 1px solid #334155;
-        }
-
-        .telegram {
-            display: inline-block;
-            background: #229ED9;
-            color: white;
-            padding: 15px 25px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: bold;
-            margin-top: 15px;
-        }
-
-        footer {
-            margin-top: 35px;
-            color: #94a3b8;
-        }
-    </style>
-</head>
-
-<body>
-    <div class="container">
-
-        <h1>O‘rozov Shohjahon</h1>
-
-        <h2>Xush kelibsiz!</h2>
-
-        <p>
-            Men sizga zamonaviy raqamli xizmatlarni
-            taklif qilaman. Sifatli va chiroyli xizmatlar!
-        </p>
-
-        <div class="xizmat">
-            <h2>📱 QR-kod yaratish</h2>
-            <p>Instagram, Telegram va boshqa havolalar uchun QR-kodlar.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>🎨 Reklama dizayni</h2>
-            <p>Chiroyli reklama rasmlari va dizaynlar tayyorlash.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>💻 Sayt yaratish</h2>
-            <p>Telefon va kompyuter uchun zamonaviy saytlar yaratish.</p>
-        </div>
-
-        <h2>Biz bilan bog‘laning</h2>
-
-        <a class="telegram"
-           href="https://t.me/Shohjahonrek"
-           target="_blank"
-           rel="noopener noreferrer">
-            Telegram orqali bog‘lanish
-        </a>
-
-        <footer>
-            <p>© 2026 O‘rozov Shohjahon</p>
-        </footer>
-
-    </div>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>O‘rozov Shohjahon</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-            background: #101827;
-            color: white;
-            text-align: center;
-        }
-
-        .container {
-            max-width: 650px;
-            margin: auto;
-        }
-
-        h1 {
-            color: #38bdf8;
-            font-size: 32px;
-        }
-
-        h2 {
-            color: #facc15;
-        }
-
-        p {
-            color: #d1d5db;
-            line-height: 1.6;
-        }
-
-        .xizmat {
-            background: #1e293b;
-            padding: 20px;
-            margin: 15px 0;
-            border-radius: 15px;
-            border: 1px solid #334155;
-        }
-
-        .telegram {
-            display: inline-block;
-            background: #229ED9;
-            color: white;
-            padding: 15px 25px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: bold;
-            margin-top: 15px;
-        }
-
-        footer {
-            margin-top: 35px;
-            color: #94a3b8;
-        }
-    </style>
-</head>
-
-<body>
-    <div class="container">
-
-        <h1>O‘rozov Shohjahon</h1>
-
-        <h2>Xush kelibsiz!</h2>
-
-        <p>
-            Men sizga zamonaviy raqamli xizmatlarni
-            taklif qilaman. Sifatli va chiroyli xizmatlar!
-        </p>
-
-        <div class="xizmat">
-            <h2>📱 QR-kod yaratish</h2>
-            <p>Instagram, Telegram va boshqa havolalar uchun QR-kodlar.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>🎨 Reklama dizayni</h2>
-            <p>Chiroyli reklama rasmlari va dizaynlar tayyorlash.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>💻 Sayt yaratish</h2>
-            <p>Telefon va kompyuter uchun zamonaviy saytlar yaratish.</p>
-        </div>
-
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>O‘rozov Shohjahon</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-            background: #101827;
-            color: white;
-            text-align: center;
-        }
-
-        .container {
-            max-width: 650px;
-            margin: auto;
-        }
-
-        h1 {
-            color: #38bdf8;
-            font-size: 32px;
-        }
-
-        h2 {
-            color: #facc15;
-        }
-
-        p {
-            color: #d1d5db;
-            line-height: 1.6;
-        }
-
-        .xizmat {
-            background: #1e293b;
-            padding: 20px;
-            margin: 15px 0;
-            border-radius: 15px;
-            border: 1px solid #334155;
-        }
-
-        .telegram {
-            display: inline-block;
-            background: #229ED9;
-            color: white;
-            padding: 15px 25px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: bold;
-            margin-top: 15px;
-        }
-
-        footer {
-            margin-top: 35px;
-            color: #94a3b8;
-        }
-    </style>
-</head>
-
-<body>
-    <div class="container">
-
-        <h1>O‘rozov Shohjahon</h1>
-
-        <h2>Xush kelibsiz!</h2>
-
-        <p>
-            Men sizga zamonaviy raqamli xizmatlarni
-            taklif qilaman. Sifatli va chiroyli xizmatlar!
-        </p>
-
-        <div class="xizmat">
-            <h2>📱 QR-kod yaratish</h2>
-            <p>Instagram, Telegram va boshqa havolalar uchun QR-kodlar.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>🎨 Reklama dizayni</h2>
-            <p>Chiroyli reklama rasmlari va dizaynlar tayyorlash.</p>
-        </div>
-
-        <div class="xizmat">
-            <h2>💻 Sayt yaratish</h2>
-            <p>Telefon va kompyuter uchun zamonaviy saytlar yaratish.</p>
-        </div>
-
-        <h2>Biz bilan bog‘laning</h2>
-
-        <a class="telegram"
-           href="https://t.me/Shohjahonrek"
-           target="_blank"
-           rel="noopener noreferrer">
-            Telegram orqali bog‘lanish
-        </a>
-
-        <footer>
-            <p>© 2026 O‘rozov Shohjahon</p>
-        </footer>
-
-    </div>
-</body>
-</html>
-        <h2>Biz bilan bog‘laning</h2>
-
-        <a class="telegram"
-           href="https://t.me/Shohjahonrek"
-           target="_blank"
-           rel="noopener noreferrer">
-            Telegram orqali bog‘lanish
-        </a>
-
-        <footer>
-            <p>© 2026 O‘rozov Shohjahon</p>
-        </footer>
-
-    </div>
 </body>
 </html>
