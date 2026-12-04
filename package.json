@@ -1,12 +1,19 @@
 {
-  "name": "shohjahon-telegram-bot",
-  "version": "1.0.0",
+  "name": "shohjahon-digital-studio",
+  "version": "2.0.0",
+  "description": "Shohjahon Digital Studio Telegram Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "express": "^4.21.2",
-    "node-telegram-bot-api": "^0.66.0"
+    "node-telegram-bot-api": "^0.66.0",
+    "pptxgenjs": "^3.12.0",
+    "pdfkit": "^0.15.0"
   }
 }
+
