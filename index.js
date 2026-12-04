@@ -1,32 +1,36 @@
 
+'use strict';
+
 const TelegramBot = require('node-telegram-bot-api');
 const express = require('express');
 const crypto = require('crypto');
 const PptxGenJS = require('pptxgenjs');
 const PDFDocument = require('pdfkit');
 
-const token = process.env.TELEGRAM_BOT_TOKEN;
-const adminId = String(process.env.ADMIN_CHAT_ID || '');
-const groqKey = process.env.GROQ_API_KEY;
-const port = Number(process.env.PORT || 10000);
-const channel = process.env.TELEGRAM_CHANNEL_ID || '@shoh_voley';
-const channelUrl = 'https://t.me/shoh_voley';
-const humo = process.env.HUMO_CARD_NUMBER || '';
-const uzcard = process.env.UZCARD_CARD_NUMBER || '';
-const holder = process.env.CARD_HOLDER_NAME || 'Shohjahon O‘rozov';
+const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const ADMIN_ID = String(process.env.ADMIN_CHAT_ID || '');
+const GROQ_KEY = process.env.GROQ_API_KEY;
+const CHANNEL = process.env.TELEGRAM_CHANNEL_ID || '@shoh_voley';
+const CHANNEL_URL = 'https://t.me/shoh_voley';
+const HUMO_CARD = process.env.HUMO_CARD_NUMBER || '';
+const UZCARD_CARD = process.env.UZCARD_CARD_NUMBER || '';
+const CARD_HOLDER = process.env.CARD_HOLDER_NAME || 'Shohjahon O‘rozov';
+const PORT = Number(process.env.PORT || 10000);
+const BASE_URL = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
 
-if (!token) throw new Error('TELEGRAM_BOT_TOKEN kiritilmagan');
-if (!groqKey) throw new Error('GROQ_API_KEY kiritilmagan');
+if (!TOKEN) throw new Error('TELEGRAM_BOT_TOKEN Render Environment’da yo‘q');
+if (!ADMIN_ID) throw new Error('ADMIN_CHAT_ID Render Environment’da yo‘q');
+if (!GROQ_KEY) throw new Error('GROQ_API_KEY Render Environment’da yo‘q');
 
-const bot = new TelegramBot(token, { polling: false });
+const bot = new TelegramBot(TOKEN, { polling: false });
 const app = express();
 app.use(express.json({ limit: '2mb' }));
 
-const PRICE = {
-  '📢 Reklama': 10000,
+const PRICES = {
   '💻 Dasturlash': 20000,
   '🤖 AI savol-javob': 5000,
   '🎨 Rasm dizayni': 5000,
+  '📢 Reklama': 10000,
   '📝 Referat': 5000,
   '📚 Mustaqil ish': 5000
 };
@@ -36,15 +40,15 @@ const sessions = new Map();
 const payments = new Map();
 const orders = new Map();
 const referrals = new Map();
-const invited = new Map();
-const rewarded = new Set();
+const referralCounts = new Map();
 const bonusCredits = new Map();
+const rewarded = new Set();
 const seenUpdates = new Set();
 
 const money = n => `${Number(n).toLocaleString('en-US')} so‘m`;
-const admin = id => String(id) === adminId;
+const isAdmin = id => String(id) === ADMIN_ID;
 
-function menu() {
+function mainKeyboard() {
   return {
     reply_markup: {
       keyboard: [
@@ -59,28 +63,29 @@ function menu() {
   };
 }
 
-async function isSub(id) {
+async function subscribed(userId) {
   try {
-    const m = await bot.getChatMember(channel, id);
-    return ['creator', 'administrator', 'member'].includes(m.status) ||
-      (m.status === 'restricted' && m.is_member === true);
-  } catch (e) {
-    console.error('Obuna tekshiruvi:', e.message);
+    const member = await bot.getChatMember(CHANNEL, userId);
+    return ['creator', 'administrator', 'member'].includes(member.status) ||
+      (member.status === 'restricted' && member.is_member === true);
+  } catch (err) {
+    console.error('Kanal obunasi tekshirilmadi:', err.message);
     return false;
   }
 }
 
-async function gate(id) {
-  if (admin(id) || await isSub(id)) return true;
+async function requireAccess(userId) {
+  if (isAdmin(userId)) return true;
+  if (await subscribed(userId)) return true;
 
   await bot.sendMessage(
-    id,
-    '🔒 Botdan foydalanish uchun avval kanalimizga obuna bo‘ling.',
+    userId,
+    '🔒 Bot xizmatlaridan foydalanish uchun kanalimizga obuna bo‘ling.',
     {
       reply_markup: {
         inline_keyboard: [
-          [{ text: '📢 Kanalga obuna bo‘lish', url: channelUrl }],
-          [{ text: '✅ Obunani tekshirish', callback_data: 'sub_check' }]
+          [{ text: '📢 Kanalga obuna bo‘lish', url: CHANNEL_URL }],
+          [{ text: '✅ Obunani tekshirish', callback_data: 'check_subscription' }]
         ]
       }
     }
@@ -88,21 +93,22 @@ async function gate(id) {
   return false;
 }
 
-async function askAI(prompt, system) {
-  const r = await fetch(
+async function askAI(prompt, systemPrompt) {
+  const response = await fetch(
     'https://api.groq.com/openai/v1/chat/completions',
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${groqKey}`
+        Authorization: `Bearer ${GROQ_KEY}`
       },
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
         messages: [
           {
             role: 'system',
-            content: system || 'Sen Shohjahon Digital Studio yordamchisisan. O‘zbek tilida sifatli va tushunarli javob ber.'
+            content: systemPrompt ||
+              'Sen Shohjahon Digital Studio yordamchisisan. O‘zbek tilida aniq, tabiiy va foydali javob ber.'
           },
           { role: 'user', content: prompt }
         ],
@@ -112,106 +118,119 @@ async function askAI(prompt, system) {
     }
   );
 
-  const data = await r.json().catch(() => ({}));
+  const data = await response.json().catch(() => ({}));
 
-  if (!r.ok) {
-    throw new Error(data.error?.message || `Groq HTTP ${r.status}`);
+  if (!response.ok) {
+    throw new Error(data.error?.message || `AI xizmati HTTP ${response.status}`);
   }
 
-  return data.choices?.[0]?.message?.content || 'Javob tayyorlanmadi.';
+  const answer = data.choices?.[0]?.message?.content;
+  if (!answer) throw new Error('AI javobi bo‘sh qaytdi');
+
+  return answer;
 }
 
-async function paymentMenu(id, service, details = {}) {
+async function startPayment(userId, service, details = {}) {
   const amount = service === '🎓 Slayd tayyorlash'
     ? Number(details.count) * SLIDE_PRICE
-    : PRICE[service];
+    : PRICES[service];
 
-  payments.set(id, {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Buyurtma summasi noto‘g‘ri');
+  }
+
+  payments.set(userId, {
     service,
     details,
     amount,
-    status: 'method'
+    status: 'choose_method'
   });
 
   await bot.sendMessage(
-    id,
+    userId,
     `🧾 Xizmat: ${service}\n${details.count ? `Slaydlar: ${details.count} ta\n` : ''}Jami: ${money(amount)}\n\nTo‘lov turini tanlang:`,
     {
       reply_markup: {
         inline_keyboard: [
-          [{ text: '💳 HUMO', callback_data: 'humo' }],
-          [{ text: '💳 UZCARD', callback_data: 'uzcard' }],
-          [{ text: 'Bekor qilish', callback_data: 'cancel' }]
+          [{ text: '💳 HUMO', callback_data: 'pay_humo' }],
+          [{ text: '💳 UZCARD', callback_data: 'pay_uzcard' }],
+          [{ text: '❌ Bekor qilish', callback_data: 'pay_cancel' }]
         ]
       }
     }
   );
 }
 
-async function makeSlides(id, topic, count) {
-  await bot.sendMessage(id, '⏳ AI slayd matnlarini tayyorlamoqda...');
-
-  const raw = await askAI(
-    `Mavzu: ${topic}\n${count} ta slayd uchun faqat JSON qaytar: {"title":"...","slides":[{"heading":"...","bullets":["...","...","..."],"notes":"..."}]}. O‘zbek tilida, sodda, tabiiy, talaba o‘zi tayyorlagandek yoz. Fakt va manbalarni uydirma qilma.`,
-    'Sen taqdimot mutaxassisisan. Faqat yaroqli JSON qaytar, markdown qo‘shma.'
+async function generateSlides(userId, topic, count) {
+  await bot.sendMessage(
+    userId,
+    '⏳ Slaydlar tayyorlanmoqda. Biroz kuting...'
   );
 
-  let data;
+  const raw = await askAI(
+    `Mavzu: ${topic}\n${count} ta slayd tayyorla. Faqat JSON qaytar: {"title":"Taqdimot nomi","slides":[{"heading":"Sarlavha","bullets":["fikr 1","fikr 2","fikr 3"],"notes":"qisqa izoh"}]}. Slaydlar soni ${count} ta bo‘lsin. O‘zbek tilida yoz. Fakt yoki manbalarni uydirma qilma.`,
+    'Sen professional taqdimot muallifisan. Faqat to‘g‘ri JSON qaytar, markdown code fence ishlatma.'
+  );
+
+  let parsed;
 
   try {
-    data = JSON.parse(
-      raw.replace(/^```json/i, '').replace(/```$/, '').trim()
-    );
-  } catch {
-    throw new Error('AI slayd javobini JSON shaklida qaytarmadi. Qayta urinib ko‘ring.');
+    const cleaned = raw
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+
+    parsed = JSON.parse(cleaned);
+  } catch (_) {
+    throw new Error('AI slayd mazmunini JSON formatida qaytarmadi. Qayta urinib ko‘ring.');
   }
 
-  if (!Array.isArray(data.slides) || !data.slides.length) {
-    throw new Error('Slayd mazmuni bo‘sh.');
+  if (!Array.isArray(parsed.slides) || parsed.slides.length === 0) {
+    throw new Error('Slayd mazmuni topilmadi');
   }
 
-  const slides = data.slides.slice(0, count);
+  const slides = parsed.slides.slice(0, count);
   const pptx = new PptxGenJS();
 
   pptx.layout = 'LAYOUT_WIDE';
   pptx.author = 'Shohjahon Digital Studio';
   pptx.subject = topic;
-  pptx.title = data.title || topic;
+  pptx.title = parsed.title || topic;
   pptx.theme = {
     headFontFace: 'Aptos Display',
     bodyFontFace: 'Aptos',
     lang: 'uz-UZ'
   };
 
-  slides.forEach((item, i) => {
-    const s = pptx.addSlide();
+  slides.forEach((item, index) => {
+    const slide = pptx.addSlide();
 
-    s.background = {
-      color: i % 2 ? 'F5F7FA' : 'FFFFFF'
+    slide.background = {
+      color: index % 2 === 0 ? 'FFFFFF' : 'F3F6FA'
     };
 
-    s.addText(item.heading || `Slayd ${i + 1}`, {
+    slide.addText(item.heading || `Slayd ${index + 1}`, {
       x: 0.6,
       y: 0.35,
       w: 12,
-      h: 0.65,
+      h: 0.7,
       fontFace: 'Aptos Display',
-      fontSize: 26,
+      fontSize: 25,
       bold: true,
       color: '17365D',
-      margin: 0.04
+      margin: 0.05
     });
 
-    s.addShape(pptx.ShapeType.line, {
+    slide.addShape(pptx.ShapeType.line, {
       x: 0.6,
-      y: 1.12,
+      y: 1.15,
       w: 12,
       h: 0,
       line: { color: '4F81BD', width: 2 }
     });
 
-    const bullets = (item.bullets || []).map(t => ({
-      text: String(t),
+    const bulletText = (item.bullets || []).map(value => ({
+      text: String(value),
       options: {
         bullet: { indent: 18 },
         hanging: 4,
@@ -219,8 +238,8 @@ async function makeSlides(id, topic, count) {
       }
     }));
 
-    s.addText(
-      bullets.length ? bullets : String(item.notes || ''),
+    slide.addText(
+      bulletText.length ? bulletText : String(item.notes || ''),
       {
         x: 0.9,
         y: 1.55,
@@ -236,8 +255,8 @@ async function makeSlides(id, topic, count) {
       }
     );
 
-    s.addText(`${i + 1} / ${slides.length}`, {
-      x: 11.55,
+    slide.addText(`${index + 1} / ${slides.length}`, {
+      x: 11.5,
       y: 7.05,
       w: 1,
       h: 0.25,
@@ -259,23 +278,22 @@ async function makeSlides(id, topic, count) {
 
     const chunks = [];
 
-    doc.on('data', c => chunks.push(c));
+    doc.on('data', chunk => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    slides.forEach((item, i) => {
-      if (i) doc.addPage();
+    slides.forEach((item, index) => {
+      if (index > 0) doc.addPage();
 
       doc.fontSize(19)
         .fillColor('#17365D')
-        .text(item.heading || `Slayd ${i + 1}`);
+        .text(item.heading || `Slayd ${index + 1}`);
 
       doc.moveDown();
-
       doc.fontSize(12).fillColor('#222222');
 
-      (item.bullets || []).forEach(b => {
-        doc.text(`• ${b}`, { paragraphGap: 8 });
+      (item.bullets || []).forEach(bullet => {
+        doc.text(`• ${bullet}`, { paragraphGap: 8 });
       });
 
       if (item.notes) {
@@ -289,451 +307,434 @@ async function makeSlides(id, topic, count) {
     doc.end();
   });
 
-  await bot.sendDocument(
-    id,
-    pptxBuffer,
-    {},
-    {
-      filename: 'taqdimot.pptx',
-      contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-    }
-  );
+  await bot.sendDocument(userId, pptxBuffer, {}, {
+    filename: 'taqdimot.pptx',
+    contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  });
 
-  await bot.sendDocument(
-    id,
-    pdfBuffer,
-    {},
-    {
-      filename: 'taqdimot.pdf',
-      contentType: 'application/pdf'
-    }
-  );
+  await bot.sendDocument(userId, pdfBuffer, {}, {
+    filename: 'taqdimot.pdf',
+    contentType: 'application/pdf'
+  });
 }
 
-async function createWork(id, service, details, slideCount) {
+async function createServiceResult(userId, service, prompt, slideCount) {
   if (service === '🎓 Slayd tayyorlash') {
-    return makeSlides(id, details, slideCount);
+    return generateSlides(userId, prompt, slideCount);
   }
 
-  const instructions = {
-    '📝 Referat': 'Referat tuz: sarlavha, reja, kirish, mavzuli bo‘limlar, xulosa, foydalanilgan adabiyotlar. Uydirma manbalarni kiritma.',
-    '📚 Mustaqil ish': 'Mustaqil ish tayyorla: reja, maqsad, nazariy qism, misollar, xulosa va manbalar. Uydirma fakt yozma.',
-    '🤖 AI savol-javob': 'Savolga asosli va tushunarli javob ber, misollar keltir.',
-    '💻 Dasturlash': 'Dasturlash vazifasini bajar, kodni izohla va sinash usulini ko‘rsat.',
-    '🎨 Rasm dizayni': 'Rasm dizayni uchun kompozitsiya, rang, matn va batafsil dizayn yo‘riqnomasini tuz. Rasm faylini yaratish xizmati hali ulanmagan.',
-    '📢 Reklama': 'Reklama sarlavhasi, matni, chaqiriq va auditoriyaga mos 2 variant yoz.'
+  const systems = {
+    '📝 Referat': 'Referat yoz: mavzu, reja, kirish, asosiy bo‘limlar, xulosa va foydalanilgan adabiyotlar. Manbalarni uydirma qilma; tekshirilmagan ma’lumotni aniq belgilab qo‘y.',
+    '📚 Mustaqil ish': 'Mustaqil ish tayyorla: mavzu, maqsad, reja, nazariy qism, misollar, xulosa va manbalar. Tabiiy, tushunarli o‘zbek tilida yoz.',
+    '🤖 AI savol-javob': 'Savolga aniq, tushunarli javob ber. Kerak bo‘lsa misol va bosqichlarni ko‘rsat.',
+    '💻 Dasturlash': 'Dasturlash topshirig‘ini yech. Ishlaydigan kod, tushuntirish va ishga tushirish qadamlarini ber.',
+    '🎨 Rasm dizayni': 'Rasm uchun professional dizayn g‘oyasi, kompozitsiya, ranglar, shriftlar va tayyor prompt yoz. Eslatma: hozir bot rasm faylini bevosita yaratmaydi.',
+    '📢 Reklama': 'Reklama uchun 3 xil sarlavha, qisqa matn, chaqiriq (CTA) va mos hashtaglar tayyorla.'
   };
 
-  const answer = await askAI(details, instructions[service]);
-  await bot.sendMessage(id, answer.slice(0, 4000));
+  const answer = await askAI(
+    prompt,
+    systems[service] || 'Topshiriqni bajaring.'
+  );
+
+  for (let i = 0; i < answer.length; i += 3900) {
+    await bot.sendMessage(userId, answer.slice(i, i + 3900));
+  }
 }
 
-async function referral(id, inviter) {
-  if (!inviter || inviter === id || referrals.has(id)) return;
+async function addReferral(newUserId, inviterId) {
+  if (!inviterId || inviterId === newUserId || referrals.has(newUserId)) {
+    return;
+  }
 
-  referrals.set(id, inviter);
+  referrals.set(newUserId, inviterId);
 
-  const n = (invited.get(inviter) || 0) + 1;
-  invited.set(inviter, n);
+  const total = (referralCounts.get(inviterId) || 0) + 1;
+  referralCounts.set(inviterId, total);
 
-  if (n >= 3 && !rewarded.has(inviter)) {
-    rewarded.add(inviter);
+  if (total >= 3 && !rewarded.has(inviterId)) {
+    rewarded.add(inviterId);
     bonusCredits.set(
-      inviter,
-      (bonusCredits.get(inviter) || 0) + 4
+      inviterId,
+      (bonusCredits.get(inviterId) || 0) + 4
     );
 
     await bot.sendMessage(
-      inviter,
-      '🎉 3 ta do‘st taklif qildingiz! Sizga 3 ta bepul imkoniyat + 1 bonus berildi.'
+      inviterId,
+      '🎉 3 ta do‘st taklif qildingiz! Sizga 3 ta bepul xizmat imkoniyati va 1 ta qo‘shimcha bonus berildi.'
     );
   }
 }
 
 bot.onText(/\/start(?:\s+(\d+))?/, async (msg, match) => {
-  const id = msg.chat.id;
+  const userId = msg.chat.id;
 
   try {
-    if (!await gate(id)) return;
+    if (!await requireAccess(userId)) return;
 
-    if (match && match[1]) {
-      await referral(id, Number(match[1]));
+    if (match?.[1]) {
+      await addReferral(userId, Number(match[1]));
     }
 
-    sessions.delete(id);
+    sessions.delete(userId);
 
     await bot.sendMessage(
-      id,
+      userId,
       'Assalomu alaykum! Shohjahon Digital Studio botiga xush kelibsiz. Xizmatni tanlang:',
-      menu()
+      mainKeyboard()
     );
 
-    if (admin(id)) {
-      await bot.sendMessage(id, 'Admin panel:', {
+    if (isAdmin(userId)) {
+      await bot.sendMessage(userId, '🛠 Admin panel', {
         reply_markup: {
           inline_keyboard: [
-            [{ text: '📊 Statistika', callback_data: 'stats' }],
-            [{ text: '📦 Buyurtmalar', callback_data: 'orders' }]
+            [{ text: '📊 Statistika', callback_data: 'admin_stats' }],
+            [{ text: '📦 Oxirgi buyurtmalar', callback_data: 'admin_orders' }]
           ]
         }
       });
     }
-  } catch (e) {
-    console.error('/start', e);
+  } catch (err) {
+    console.error('/start xatosi:', err);
   }
 });
 
-bot.on('callback_query', async q => {
-  const id = q.from.id;
-  const data = q.data || '';
+bot.on('callback_query', async query => {
+  const userId = query.from.id;
+  const data = query.data || '';
 
   try {
-    if (data === 'sub_check') {
-      const ok = await isSub(id);
+    if (data === 'check_subscription') {
+      const ok = await subscribed(userId);
 
-      await bot.answerCallbackQuery(q.id, {
-        text: ok ? 'Obuna tasdiqlandi' : 'Avval kanalga obuna bo‘ling',
+      await bot.answerCallbackQuery(query.id, {
+        text: ok ? 'Obuna tasdiqlandi!' : 'Avval kanalga obuna bo‘ling.',
         show_alert: !ok
       });
 
       if (ok) {
-        await bot.sendMessage(id, 'Obuna tasdiqlandi!', menu());
+        await bot.sendMessage(
+          userId,
+          '✅ Obuna tasdiqlandi. Xizmatni tanlang:',
+          mainKeyboard()
+        );
       }
       return;
     }
 
-    if (data === 'cancel') {
-      payments.delete(id);
-      await bot.answerCallbackQuery(q.id, {
-        text: 'Bekor qilindi'
+    if (data === 'pay_cancel') {
+      payments.delete(userId);
+
+      await bot.answerCallbackQuery(query.id, {
+        text: 'To‘lov bekor qilindi'
       });
+
+      await bot.sendMessage(
+        userId,
+        'Buyurtma bekor qilindi.',
+        mainKeyboard()
+      );
       return;
     }
 
-    if (data === 'stats' || data === 'orders') {
-      if (!admin(id)) {
-        return bot.answerCallbackQuery(q.id, {
-          text: 'Faqat admin uchun'
-        });
-      }
-
-      if (data === 'stats') {
-        await bot.sendMessage(
-          id,
-          `📊 To‘lov yozuvlari: ${payments.size}\nBuyurtmalar: ${orders.size}\nTakliflar: ${[...invited.values()].reduce((a, b) => a + b, 0)}`
-        );
-      } else {
-        await bot.sendMessage(
-          id,
-          [...orders.values()].slice(-20)
-            .map(o => `${o.service} — ${o.status}`)
-            .join('\n') || 'Buyurtma yo‘q.'
-        );
-      }
-
-      await bot.answerCallbackQuery(q.id);
-      return;
-    }
-
-    if (data.startsWith('approve:') || data.startsWith('reject:')) {
-      if (!admin(id)) {
-        return bot.answerCallbackQuery(q.id, {
+    if (data === 'admin_stats' || data === 'admin_orders') {
+      if (!isAdmin(userId)) {
+        return bot.answerCallbackQuery(query.id, {
           text: 'Ruxsat yo‘q'
         });
       }
 
-      const [act, userText] = data.split(':');
-      const uid = Number(userText);
-      const p = payments.get(uid);
+      if (data === 'admin_stats') {
+        await bot.sendMessage(
+          userId,
+          `📊 Buyurtmalar: ${orders.size}\nTo‘lov jarayonlari: ${payments.size}\nTaklif qilingan do‘stlar: ${[...referralCounts.values()].reduce((a, b) => a + b, 0)}`
+        );
+      } else {
+        const recent = [...orders.values()].slice(-15);
 
-      if (!p || p.status !== 'receipt') {
-        return bot.answerCallbackQuery(q.id, {
-          text: 'Chek topilmadi'
+        await bot.sendMessage(
+          userId,
+          recent.length
+            ? recent.map(o => `#${o.id}\n${o.service}\nHolat: ${o.status}\nUser: ${o.userId}`).join('\n\n')
+            : 'Hozircha buyurtmalar yo‘q.'
+        );
+      }
+
+      await bot.answerCallbackQuery(query.id);
+      return;
+    }
+
+    if (data.startsWith('approve:') || data.startsWith('reject:')) {
+      if (!isAdmin(userId)) {
+        return bot.answerCallbackQuery(query.id, {
+          text: 'Faqat admin uchun'
         });
       }
 
-      if (act === 'approve') {
-        p.status = 'approved';
-        payments.set(uid, p);
+      const [action, userPart] = data.split(':');
+      const customerId = Number(userPart);
+      const payment = payments.get(customerId);
 
-        await bot.answerCallbackQuery(q.id, {
-          text: 'Tasdiqlandi'
+      if (!payment || payment.status !== 'receipt_sent') {
+        return bot.answerCallbackQuery(query.id, {
+          text: 'Chek topilmadi yoki allaqachon ko‘rilgan'
+        });
+      }
+
+      if (action === 'approve') {
+        payment.status = 'approved';
+        payments.set(customerId, payment);
+
+        sessions.set(customerId, {
+          mode: 'task',
+          service: payment.service,
+          amount: payment.amount,
+          count: payment.details.count
         });
 
-        sessions.set(uid, {
-          mode: 'task',
-          service: p.service,
-          amount: p.amount,
-          count: p.details.count
+        await bot.answerCallbackQuery(query.id, {
+          text: 'To‘lov tasdiqlandi'
         });
 
         await bot.sendMessage(
-          uid,
-          '✅ To‘lov tasdiqlandi. Endi topshiriq mavzusi va talablarini yuboring. Fayl bo‘lsa, hujjat sifatida yuborishingiz mumkin.'
+          customerId,
+          '✅ To‘lov tasdiqlandi! Endi topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
         );
       } else {
-        p.status = 'waiting_receipt';
-        payments.set(uid, p);
+        payment.status = 'waiting_receipt';
+        payments.set(customerId, payment);
 
-        await bot.answerCallbackQuery(q.id, {
-          text: 'Rad etildi'
+        await bot.answerCallbackQuery(query.id, {
+          text: 'Chek rad etildi'
         });
 
         await bot.sendMessage(
-          uid,
-          '❌ Chek rad etildi. Iltimos, to‘g‘ri chekni qayta yuboring.'
+          customerId,
+          '❌ Chek tasdiqlanmadi. Iltimos, to‘g‘ri chekni qayta yuboring.'
         );
       }
       return;
     }
 
-    if (data === 'humo' || data === 'uzcard') {
-      if (!await gate(id)) {
-        return bot.answerCallbackQuery(q.id);
+    if (data === 'pay_humo' || data === 'pay_uzcard') {
+      if (!await requireAccess(userId)) {
+        return bot.answerCallbackQuery(query.id);
       }
 
-      const p = payments.get(id);
+      const payment = payments.get(userId);
 
-      if (!p || p.status !== 'method') {
-        return bot.answerCallbackQuery(q.id, {
-          text: 'Buyurtma eskirgan'
+      if (!payment || payment.status !== 'choose_method') {
+        return bot.answerCallbackQuery(query.id, {
+          text: 'Buyurtma topilmadi'
         });
       }
 
-      const card = data === 'humo' ? humo : uzcard;
+      const card = data === 'pay_humo' ? HUMO_CARD : UZCARD_CARD;
 
       if (!card) {
-        return bot.answerCallbackQuery(q.id, {
-          text: 'Karta sozlanmagan',
+        return bot.answerCallbackQuery(query.id, {
+          text: 'Karta raqami Render sozlamalarida kiritilmagan',
           show_alert: true
         });
       }
 
-      p.method = data.toUpperCase();
-      p.status = 'waiting_receipt';
-      payments.set(id, p);
+      payment.method = data === 'pay_humo' ? 'HUMO' : 'UZCARD';
+      payment.status = 'waiting_receipt';
+      payments.set(userId, payment);
 
-      await bot.answerCallbackQuery(q.id);
+      await bot.answerCallbackQuery(query.id);
 
       await bot.sendMessage(
-        id,
-        `💳 ${p.method}\nKarta: ${card}\nKarta egasi: ${holder}\nSumma: ${money(p.amount)}\n\nTo‘lovdan keyin chek rasmini yoki PDF faylni yuboring.`
+        userId,
+        `💳 ${payment.method}\nKarta: ${card}\nKarta egasi: ${CARD_HOLDER}\nTo‘lov summasi: ${money(payment.amount)}\n\nTo‘lovni amalga oshirgach, chek rasmini yoki PDF faylini shu botga yuboring.`
       );
     }
-  } catch (e) {
-    console.error('callback', e);
-    await bot.answerCallbackQuery(q.id, {
-      text: 'Xatolik'
+  } catch (err) {
+    console.error('Callback xatosi:', err);
+
+    await bot.answerCallbackQuery(query.id, {
+      text: 'Xatolik yuz berdi'
     }).catch(() => {});
   }
 });
 
 bot.on('message', async msg => {
-  const id = msg.chat.id;
+  const userId = msg.chat.id;
   const text = msg.text || '';
 
   if (text.startsWith('/')) return;
 
   try {
-    if (!await gate(id)) return;
+    if (!await requireAccess(userId)) return;
 
-    const p = payments.get(id);
+    const payment = payments.get(userId);
 
-    if (p && p.status === 'waiting_receipt') {
+    if (payment && payment.status === 'waiting_receipt') {
       if (!(msg.photo?.length || msg.document)) {
-        return bot.sendMessage(
-          id,
-          'Chekni rasm yoki PDF shaklida yuboring.'
+        await bot.sendMessage(
+          userId,
+          'Iltimos, to‘lov chekini rasm yoki PDF fayl shaklida yuboring.'
         );
+        return;
       }
 
-      await bot.forwardMessage(adminId, id, msg.message_id);
+      await bot.forwardMessage(
+        ADMIN_ID,
+        userId,
+        msg.message_id
+      );
 
-      p.status = 'receipt';
-      payments.set(id, p);
+      payment.status = 'receipt_sent';
+      payments.set(userId, payment);
 
       await bot.sendMessage(
-        adminId,
-        `🧾 To‘lov cheki\nFoydalanuvchi: ${id}\nXizmat: ${p.service}\nSumma: ${money(p.amount)}\nUsul: ${p.method}`,
+        ADMIN_ID,
+        `🧾 Yangi to‘lov cheki\nFoydalanuvchi ID: ${userId}\nXizmat: ${payment.service}\nSumma: ${money(payment.amount)}\nUsul: ${payment.method}`,
         {
           reply_markup: {
             inline_keyboard: [[
-              {
-                text: '✅ Tasdiqlash',
-                callback_data: `approve:${id}`
-              },
-              {
-                text: '❌ Rad etish',
-                callback_data: `reject:${id}`
-              }
+              { text: '✅ Tasdiqlash', callback_data: `approve:${userId}` },
+              { text: '❌ Rad etish', callback_data: `reject:${userId}` }
             ]]
           }
         }
       );
 
-      return bot.sendMessage(
-        id,
-        'Chek adminga yuborildi. Tasdiqni kuting.'
+      await bot.sendMessage(
+        userId,
+        '✅ Chek adminga yuborildi. Tasdiqlanishini kuting.'
       );
+      return;
     }
 
     if (!text) return;
 
     if (text === '👤 Mening kabinetim') {
-      return bot.sendMessage(
-        id,
-        `👤 Kabinet\nTakliflar: ${invited.get(id) || 0}\nBepul imkoniyatlar: ${bonusCredits.get(id) || 0}\nID: ${id}`
+      await bot.sendMessage(
+        userId,
+        `👤 Shaxsiy kabinet\nTaklif qilgan do‘stlar: ${referralCounts.get(userId) || 0}\nBonus imkoniyatlar: ${bonusCredits.get(userId) || 0}\nTelegram ID: ${userId}`
       );
+      return;
     }
 
     if (text === '🎁 Do‘st taklif qilish') {
       const me = await bot.getMe();
 
-      return bot.sendMessage(
-        id,
-        `Do‘stlaringizga havola yuboring:\nhttps://t.me/${me.username}?start=${id}\n\n3 ta do‘st taklif qilsangiz 3 ta bepul imkoniyat + 1 bonus olasiz.`
+      await bot.sendMessage(
+        userId,
+        `🎁 Do‘stlaringizni taklif qiling:\nhttps://t.me/${me.username}?start=${userId}\n\n3 ta do‘st taklif qilsangiz 3 ta bepul xizmat imkoniyati va 1 ta bonus olasiz.`
       );
+      return;
     }
 
     if (text === '🆘 Yordam') {
-      return bot.sendMessage(
-        id,
-        'Yordam uchun administratorga murojaat qiling.'
+      await bot.sendMessage(
+        userId,
+        'Yordam kerak bo‘lsa, administratorga murojaat qiling.'
       );
+      return;
     }
 
     if (text === '🎓 Slayd tayyorlash') {
-      sessions.set(id, { mode: 'slide_count' });
+      sessions.set(userId, { mode: 'slide_count' });
 
-      return bot.sendMessage(
-        id,
+      await bot.sendMessage(
+        userId,
         'Nechta slayd kerak? 1 dan 100 gacha son yuboring.'
       );
+      return;
     }
 
-    if (Object.hasOwn(PRICE, text)) {
-      return paymentMenu(id, text);
+    if (Object.prototype.hasOwnProperty.call(PRICES, text)) {
+      await startPayment(userId, text);
+      return;
     }
 
-    const s = sessions.get(id);
+    const session = sessions.get(userId);
 
-    if (s?.mode === 'slide_count') {
-      const n = Number(text);
+    if (session?.mode === 'slide_count') {
+      const count = Number(text);
 
-      if (!Number.isInteger(n) || n < 1 || n > 100) {
-        return bot.sendMessage(
-          id,
-          '1 dan 100 gacha butun son kiriting.'
+      if (!Number.isInteger(count) || count < 1 || count > 100) {
+        await bot.sendMessage(
+          userId,
+          'Iltimos, 1 dan 100 gacha butun son kiriting.'
         );
+        return;
       }
 
-      sessions.set(id, {
+      sessions.set(userId, {
         mode: 'slide_topic',
-        count: n
-      });
-
-      return bot.sendMessage(
-        id,
-        `${n} ta slayd narxi ${money(n * SLIDE_PRICE)}. Endi mavzu va o‘qituvchi talablarini yuboring.`
-      );
-    }
-
-    if (s?.mode === 'slide_topic') {
-      sessions.delete(id);
-
-      return paymentMenu(
-        id,
-        '🎓 Slayd tayyorlash',
-        { count: s.count, topic: text }
-      );
-    }
-
-    if (s?.mode === 'task') {
-      const orderId = `${id}_${Date.now()}`;
-
-      orders.set(orderId, {
-        userId: id,
-        service: s.service,
-        status: 'processing',
-        amount: s.amount
+        count
       });
 
       await bot.sendMessage(
-        id,
-        '⏳ AI topshirig‘ingizni bajarmoqda...'
+        userId,
+        `${count} ta slayd narxi: ${money(count * SLIDE_PRICE)}. Endi slayd mavzusini yuboring.`
+      );
+      return;
+    }
+
+    if (session?.mode === 'slide_topic') {
+      sessions.delete(userId);
+
+      await startPayment(
+        userId,
+        '🎓 Slayd tayyorlash',
+        { count: session.count, topic: text }
+      );
+      return;
+    }
+
+    if (session?.mode === 'task') {
+      if (!text.trim()) {
+        await bot.sendMessage(
+          userId,
+          'Topshiriq talablarini matn ko‘rinishida yuboring.'
+        );
+        return;
+      }
+
+      const orderId = `${userId}_${Date.now()}`;
+
+      const order = {
+        id: orderId,
+        userId,
+        service: session.service,
+        status: 'processing',
+        amount: session.amount,
+        createdAt: new Date().toISOString()
+      };
+
+      orders.set(orderId, order);
+
+      await bot.sendMessage(
+        userId,
+        '⏳ Topshiriqingiz tayyorlanmoqda...'
       );
 
       try {
-        const prompt = s.service === '🎓 Slayd tayyorlash'
-          ? (s.topic || text)
-          : text;
-
-        await createWork(
-          id,
-          s.service,
-          prompt,
-          s.count
+        await createServiceResult(
+          userId,
+          session.service,
+          text,
+          session.count
         );
 
-        orders.get(orderId).status = 'completed';
+        order.status = 'completed';
 
         await bot.sendMessage(
-          id,
+          userId,
           '✅ Tayyor! Natijani tekshirib chiqing.',
-          menu()
+          mainKeyboard()
         );
-      } catch (e) {
-        console.error('AI task', e);
-
-        orders.get(orderId).status = 'error';
+      } catch (err) {
+        console.error('Topshiriq bajarish xatosi:', err);
+        order.status = 'error';
 
         await bot.sendMessage(
+          userId,
+          '❌ Topshiriqni tayyorlashda xatolik yuz berdi. Administratorga xabar berildi.'
+        );
 
-  if (seenUpdates.size > 4000) {
-    seenUpdates.clear();
-  }
-
-  res.sendStatus(200);
-  bot.processUpdate(req.body);
-});
-
-const server = app.listen(port, async () => {
-  console.log(`Server ${port} portda ishga tushdi`);
-
-  try {
-    if (!base) {
-      throw new Error('RENDER_EXTERNAL_URL topilmadi');
-    }
-
-    const r = await fetch(
-      `https://api.telegram.org/bot${token}/setWebhook`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          url: `${base}${path}`,
-          secret_token: secret,
-          allowed_updates: ['message', 'callback_query'],
-          drop_pending_updates: false
-        })
-      }
-    );
-
-    const d = await r.json();
-
-    if (!r.ok || !d.ok) {
-      throw new Error(d.description || `HTTP ${r.status}`);
-    }
-
-    console.log('Telegram webhook muvaffaqiyatli sozlandi');
-  } catch (e) {
-    console.error('Webhook xatosi:', e.message);
-  }
-});
-
-process.on('SIGTERM', () => {
-  server.close(() => process.exit(0));
-});
-                           
+    
