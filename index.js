@@ -161,23 +161,21 @@ async function startPayment(userId, service, details = {}) {
   );
 }
 
-
 async function generateSlides(userId, topic, count) {
   await bot.sendMessage(
     userId,
-    '⏳ Professional slaydlar tayyorlanmoqda. Biroz kuting...'
+    '⏳ Professional dizayndagi slaydlaringiz tayyorlanmoqda...'
   );
 
   try {
-    const slideCount = Math.max(1, Math.min(30, Number(count) || 5));
+    const slideCount = Math.max(1, Math.min(100, Number(count) || 5));
 
     const raw = await askAI(
       `Mavzu: ${topic}
 
-Aynan ${slideCount} ta slayd tayyorla.
-Faqat JSON formatida javob ber.
+Aynan ${slideCount} ta slayd uchun mazmun tayyorla.
+Faqat quyidagi JSON formatida javob ber:
 
-Format:
 {
   "title": "Taqdimot nomi",
   "slides": [
@@ -188,7 +186,7 @@ Format:
         "Ikkinchi muhim fikr",
         "Uchinchi muhim fikr"
       ],
-      "notes": "Qo‘shimcha tushuntirish"
+      "notes": "Qisqa qo‘shimcha izoh"
     }
   ]
 }
@@ -196,35 +194,29 @@ Format:
 Talablar:
 - O‘zbek tilida yoz.
 - Har bir slaydda 3-5 ta mazmunli fikr bo‘lsin.
-- Ma'lumotlar aniq va tushunarli bo‘lsin.
-- Bir xil gaplarni takrorlama.
+- Fikrlar qisqa, tushunarli va mazmunli bo‘lsin.
+- Takroriy ma'lumot bermagin.
 - Mavzuga mos misollar keltir.
-- Uydirma manbalar va statistikalarni yozma.
+- Uydirma statistika va manbalar yozma.
 - Faqat JSON qaytar.`,
-      'Sen professional prezentatsiya dizayneri va muallifisan. Faqat to‘g‘ri JSON qaytar. Markdown ishlatma.'
+      'Sen professional prezentatsiya muallifisan. Faqat to‘g‘ri JSON qaytar.'
     );
 
-    let parsed;
+    const cleaned = raw
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
 
-    try {
-      const cleaned = raw
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/i, '')
-        .trim();
+    const first = cleaned.indexOf('{');
+    const last = cleaned.lastIndexOf('}');
 
-      const first = cleaned.indexOf('{');
-      const last = cleaned.lastIndexOf('}');
-
-      if (first === -1 || last === -1) {
-        throw new Error('JSON topilmadi');
-      }
-
-      parsed = JSON.parse(cleaned.slice(first, last + 1));
-    } catch (err) {
-      throw new Error('AI slayd ma’lumotlarini to‘g‘ri tayyorlay olmadi. Qayta urinib ko‘ring.');
+    if (first === -1 || last === -1) {
+      throw new Error('AI javobidan JSON topilmadi.');
     }
 
-    if (!Array.isArray(parsed.slides) || parsed.slides.length === 0) {
+    const parsed = JSON.parse(cleaned.slice(first, last + 1));
+
+    if (!Array.isArray(parsed.slides) || !parsed.slides.length) {
       throw new Error('Slaydlar mazmuni topilmadi.');
     }
 
@@ -233,27 +225,23 @@ Talablar:
     while (slides.length < slideCount) {
       slides.push({
         heading: `Qo‘shimcha ma’lumot ${slides.length + 1}`,
-        bullets: ['Ushbu mavzu bo‘yicha qo‘shimcha ma’lumot.'],
+        bullets: ['Mavzu bo‘yicha qo‘shimcha ma’lumot.'],
         notes: ''
       });
     }
 
-    // Mavzuga qarab dizayn ranglarini tanlash
-    const lowerTopic = String(topic).toLowerCase();
+    // MAVZUGA MOS RANGLAR
+    const t = String(topic).toLowerCase();
 
     let theme = {
       main: '17365D',
       accent: '367BF5',
       light: 'EAF2FF',
-      background: 'F7F9FC',
+      background: 'F5F8FC',
       text: '263238'
     };
 
-    if (
-      lowerTopic.includes('biznes') ||
-      lowerTopic.includes('iqtisod') ||
-      lowerTopic.includes('moliya')
-    ) {
+    if (/biznes|iqtisod|moliya|pul/.test(t)) {
       theme = {
         main: '123B32',
         accent: '16A085',
@@ -261,12 +249,7 @@ Talablar:
         background: 'F5FAF7',
         text: '263B35'
       };
-    } else if (
-      lowerTopic.includes('texnolog') ||
-      lowerTopic.includes('kompyuter') ||
-      lowerTopic.includes('dastur') ||
-      lowerTopic.includes('sun’iy intellekt')
-    ) {
+    } else if (/texnolog|kompyuter|dastur|sun'iy intellekt|ai/.test(t)) {
       theme = {
         main: '29245C',
         accent: '7958E8',
@@ -274,10 +257,7 @@ Talablar:
         background: 'F8F7FF',
         text: '29263D'
       };
-    } else if (
-      lowerTopic.includes('tarix') ||
-      lowerTopic.includes('adabiyot')
-    ) {
+    } else if (/tarix|adabiyot|san'at/.test(t)) {
       theme = {
         main: '713B25',
         accent: 'D58B42',
@@ -285,11 +265,7 @@ Talablar:
         background: 'FFFAF5',
         text: '49362B'
       };
-    } else if (
-      lowerTopic.includes('tabiat') ||
-      lowerTopic.includes('biolog') ||
-      lowerTopic.includes('ekolog')
-    ) {
+    } else if (/tabiat|biolog|ekolog/.test(t)) {
       theme = {
         main: '205B3B',
         accent: '42A66A',
@@ -299,7 +275,7 @@ Talablar:
       };
     }
 
-    // PowerPoint yaratish
+    // POWERPOINT
     const pptx = new PptxGenJS();
 
     pptx.layout = 'LAYOUT_WIDE';
@@ -314,32 +290,126 @@ Talablar:
       lang: 'uz-UZ'
     };
 
-    pptx.lang = 'uz-UZ';
-
     const W = 13.333;
     const H = 7.5;
 
+    // 1-SLAYD: MUQOVA
+    const cover = pptx.addSlide();
+    cover.background = { color: theme.main };
+
+    cover.addShape(pptx.ShapeType.rect, {
+      x: 0,
+      y: 0,
+      w: 0.3,
+      h: H,
+      line: { color: theme.accent, transparency: 100 },
+      fill: { color: theme.accent }
+    });
+
+    cover.addShape(pptx.ShapeType.ellipse, {
+      x: 9.3,
+      y: -1.2,
+      w: 5,
+      h: 5,
+      line: { color: theme.accent, transparency: 100 },
+      fill: { color: theme.accent, transparency: 35 }
+    });
+
+    cover.addShape(pptx.ShapeType.ellipse, {
+      x: 10.5,
+      y: 4.7,
+      w: 3.5,
+      h: 3.5,
+      line: { color: theme.accent, transparency: 100 },
+      fill: { color: theme.accent, transparency: 55 }
+    });
+
+    cover.addText('SHOHJAHON DIGITAL STUDIO', {
+      x: 0.9,
+      y: 0.8,
+      w: 8,
+      h: 0.4,
+      fontSize: 15,
+      bold: true,
+      charSpacing: 2,
+      color: 'FFFFFF',
+      margin: 0
+    });
+
+    cover.addShape(pptx.ShapeType.line, {
+      x: 0.9,
+      y: 1.5,
+      w: 2.2,
+      h: 0,
+      line: { color: theme.accent, width: 4 }
+    });
+
+    cover.addText(String(parsed.title || topic), {
+      x: 0.9,
+      y: 2.2,
+      w: 10.8,
+      h: 2.1,
+      fontSize: 34,
+      bold: true,
+      color: 'FFFFFF',
+      breakLine: false,
+      valign: 'mid',
+      margin: 0.05,
+      fit: 'shrink'
+    });
+
+    cover.addText('PROFESSIONAL TAQDIMOT', {
+      x: 0.95,
+      y: 5.1,
+      w: 6,
+      h: 0.4,
+      fontSize: 16,
+      bold: true,
+      color: theme.accent,
+      margin: 0
+    });
+
+    cover.addText(`${slideCount} ta slayd`, {
+      x: 0.95,
+      y: 5.65,
+      w: 4,
+      h: 0.3,
+      fontSize: 12,
+      color: 'FFFFFF',
+      margin: 0
+    });
+
+    // MAZMUN SLAYDLARI
     slides.forEach((item, index) => {
       const slide = pptx.addSlide();
 
-      slide.background = {
-        color: theme.background
-      };
+      slide.background = { color: theme.background };
 
-      // Yuqori rangli chiziq
       slide.addShape(pptx.ShapeType.rect, {
         x: 0,
         y: 0,
         w: W,
-        h: 0.16,
+        h: 0.14,
         line: { color: theme.accent, transparency: 100 },
         fill: { color: theme.accent }
       });
 
-      // Slayd raqami uchun bezak
+      slide.addText(String(item.heading || `Slayd ${index + 1}`), {
+        x: 0.65,
+        y: 0.55,
+        w: 10.8,
+        h: 0.85,
+        fontSize: 27,
+        bold: true,
+        color: theme.main,
+        margin: 0.04,
+        fit: 'shrink',
+        valign: 'mid'
+      });
+
       slide.addShape(pptx.ShapeType.ellipse, {
         x: 11.85,
-        y: 0.38,
+        y: 0.5,
         w: 0.8,
         h: 0.8,
         line: { color: theme.light, transparency: 100 },
@@ -348,10 +418,9 @@ Talablar:
 
       slide.addText(String(index + 1).padStart(2, '0'), {
         x: 11.85,
-        y: 0.61,
+        y: 0.75,
         w: 0.8,
-        h: 0.25,
-        fontFace: 'Aptos',
+        h: 0.2,
         fontSize: 15,
         bold: true,
         color: theme.main,
@@ -359,55 +428,30 @@ Talablar:
         margin: 0
       });
 
-      // Sarlavha
-      slide.addText(
-        String(item.heading || `Slayd ${index + 1}`),
-        {
-          x: 0.65,
-          y: 0.55,
-          w: 10.8,
-          h: 0.9,
-          fontFace: 'Aptos Display',
-          fontSize: 26,
-          bold: true,
-          color: theme.main,
-          margin: 0.04,
-          breakLine: false,
-          valign: 'mid',
-          fit: 'shrink'
-        }
-      );
-
-      // Sarlavha ostidagi chiziq
       slide.addShape(pptx.ShapeType.line, {
         x: 0.65,
         y: 1.55,
         w: 12,
         h: 0,
-        line: {
-          color: theme.accent,
-          width: 1.8
-        }
+        line: { color: theme.accent, width: 2 }
       });
 
       const bullets = Array.isArray(item.bullets)
-        ? item.bullets.map(v => String(v))
+        ? item.bullets.slice(0, 6).map(v => String(v))
         : [];
 
-      // Matnlar uchun kartochkalar
       const content = bullets.length
-        ? bullets.slice(0, 6)
+        ? bullets
         : [String(item.notes || 'Mavzu bo‘yicha ma’lumot')];
 
       const columns = content.length > 3 ? 2 : 1;
       const rows = Math.ceil(content.length / columns);
-
       const gapX = 0.25;
       const gapY = 0.22;
       const startX = 0.65;
-      const startY = 1.85;
+      const startY = 1.9;
       const totalW = 12;
-      const totalH = 4.75;
+      const totalH = 4.65;
 
       const cardW = columns === 1
         ? totalW
@@ -421,7 +465,6 @@ Talablar:
       content.forEach((value, i) => {
         const col = i % columns;
         const row = Math.floor(i / columns);
-
         const x = startX + col * (cardW + gapX);
         const y = startY + row * (cardH + gapY);
 
@@ -431,13 +474,8 @@ Talablar:
           w: cardW,
           h: cardH,
           rectRadius: 0.08,
-          line: {
-            color: theme.light,
-            transparency: 100
-          },
-          fill: {
-            color: 'FFFFFF'
-          },
+          line: { color: theme.light, transparency: 100 },
+          fill: { color: 'FFFFFF' },
           shadow: {
             type: 'outer',
             color: 'AAB4C3',
@@ -448,45 +486,34 @@ Talablar:
           }
         });
 
-        // Rangli belgi
         slide.addShape(pptx.ShapeType.rect, {
           x: x + 0.16,
           y: y + 0.2,
           w: 0.07,
           h: cardH - 0.4,
-          line: {
-            color: theme.accent,
-            transparency: 100
-          },
-          fill: {
-            color: theme.accent
-          }
+          line: { color: theme.accent, transparency: 100 },
+          fill: { color: theme.accent }
         });
 
-        slide.addText(String(value), {
+        slide.addText(value, {
           x: x + 0.38,
           y: y + 0.13,
           w: cardW - 0.58,
           h: cardH - 0.26,
-          fontFace: 'Aptos',
           fontSize: columns === 1 ? 20 : 17,
           color: theme.text,
           margin: 0.06,
           valign: 'mid',
-          breakLine: false,
-          fit: 'shrink',
-          paraSpaceAfterPt: 8
+          fit: 'shrink'
         });
       });
 
-      // Qo‘shimcha izoh
       if (item.notes && bullets.length) {
         slide.addText(String(item.notes), {
           x: 0.7,
           y: 6.65,
           w: 11.8,
-          h: 0.35,
-          fontFace: 'Aptos',
+          h: 0.3,
           fontSize: 10,
           italic: true,
           color: '687386',
@@ -495,13 +522,11 @@ Talablar:
         });
       }
 
-      // Pastki qism
       slide.addText('SHOHJAHON DIGITAL STUDIO', {
         x: 0.65,
         y: 7.08,
         w: 5,
         h: 0.2,
-        fontFace: 'Aptos',
         fontSize: 8,
         bold: true,
         color: theme.main,
@@ -514,7 +539,6 @@ Talablar:
         y: 7.08,
         w: 1.1,
         h: 0.2,
-        fontFace: 'Aptos',
         fontSize: 9,
         color: '777777',
         align: 'right',
@@ -522,12 +546,11 @@ Talablar:
       });
     });
 
-    // PowerPoint faylini tayyorlash
     const pptxBuffer = await pptx.write({
       outputType: 'nodebuffer'
     });
 
-    // PDF faylini tayyorlash
+    // PDF YARATISH
     const pdfBuffer = await new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
@@ -542,9 +565,7 @@ Talablar:
       doc.on('error', reject);
 
       slides.forEach((item, index) => {
-        if (index > 0) {
-          doc.addPage();
-        }
+        if (index > 0) doc.addPage();
 
         doc.rect(0, 0, doc.page.width, 12)
           .fill(`#${theme.accent}`);
@@ -554,9 +575,7 @@ Talablar:
         doc.font('Helvetica-Bold')
           .fontSize(21)
           .fillColor(`#${theme.main}`)
-          .text(String(item.heading || `Slayd ${index + 1}`), {
-            align: 'left'
-          });
+          .text(String(item.heading || `Slayd ${index + 1}`));
 
         doc.moveDown(0.5);
 
@@ -575,22 +594,18 @@ Talablar:
           doc.font('Helvetica')
             .fontSize(13)
             .fillColor(`#${theme.text}`)
-            .text(
-              `${bulletIndex + 1}. ${String(bullet)}`,
-              {
-                width: doc.page.width - 110,
-                indent: 8,
-                paragraphGap: 12,
-                lineGap: 4
-              }
-            );
+            .text(`${bulletIndex + 1}. ${String(bullet)}`, {
+              width: doc.page.width - 110,
+              indent: 8,
+              paragraphGap: 12,
+              lineGap: 4
+            });
 
           doc.moveDown(0.4);
         });
 
         if (item.notes) {
           doc.moveDown(0.7);
-
           doc.font('Helvetica-Oblique')
             .fontSize(10)
             .fillColor('#687386')
@@ -616,12 +631,12 @@ Talablar:
       doc.end();
     });
 
-    // Tayyor fayllarni foydalanuvchiga yuborish
+    // FAYLLARNI YUBORISH
     await bot.sendDocument(
       userId,
       pptxBuffer,
       {
-        caption: '🎓 Sizning professional PowerPoint taqdimotingiz tayyor!'
+        caption: '🎓 Professional PowerPoint taqdimotingiz tayyor!'
       },
       {
         filename: 'Shohjahon_Digital_Studio_Slaydlar.pptx',
@@ -633,7 +648,7 @@ Talablar:
       userId,
       pdfBuffer,
       {
-        caption: '📄 Taqdimotning PDF varianti tayyor!'
+        caption: '📄 Taqdimotingizning PDF varianti tayyor!'
       },
       {
         filename: 'Shohjahon_Digital_Studio_Slaydlar.pdf',
@@ -646,12 +661,10 @@ Talablar:
 
     await bot.sendMessage(
       userId,
-      `❌ Slayd tayyorlashda xatolik yuz berdi:\n${error.message}\n\nIltimos, qayta urinib ko‘ring.`
+      `❌ Slayd tayyorlashda xatolik:\n${error.message}\n\nQayta urinib ko‘ring.`
     );
   }
-  }
-                    
-      
+        }          
 
 
 async function createServiceResult(userId, service, prompt, slideCount) {
