@@ -10,11 +10,14 @@ async function remove(bucket,key){await pool.query('DELETE FROM bot_state WHERE 
 class PersistentMap extends Map{
  constructor(bucket){super();this.bucket=bucket;}
  set(k,v){super.set(String(k),v);save(this.bucket,k,v).catch(e=>console.error('DB save:',e.message));return this;}
+get(k){return super.get(String(k));}
+has(k){return super.has(String(k));}
  delete(k){const r=super.delete(String(k));remove(this.bucket,k).catch(e=>console.error('DB delete:',e.message));return r;}
 }
 class PersistentSet extends Set{
  constructor(bucket){super();this.bucket=bucket;}
  add(v){super.add(String(v));save(this.bucket,v,true).catch(e=>console.error('DB save:',e.message));return this;}
+ has(v){return super.has(String(v));}
  delete(v){const r=super.delete(String(v));remove(this.bucket,v).catch(e=>console.error('DB delete:',e.message));return r;}
 }
 async function initStorage(items){
