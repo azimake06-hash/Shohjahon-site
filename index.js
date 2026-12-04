@@ -1,19 +1,27 @@
-
 const TelegramBot = require('node-telegram-bot-api');
 const express = require('express');
+const crypto = require('crypto');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const adminId = process.env.ADMIN_CHAT_ID;
 const groqKey = process.env.GROQ_API_KEY;
+const port = Number(process.env.PORT || 3000);
 
 if (!token) throw new Error('TELEGRAM_BOT_TOKEN kiritilmagan!');
 if (!groqKey) throw new Error('GROQ_API_KEY kiritilmagan!');
 
-const bot = new TelegramBot(token, { polling: true });
+const webhookSecret = crypto.createHash('sha256').update(token).digest('hex');
+const webhookPath = `/telegram/${webhookSecret}`;
+const publicUrl = (process.env.RENDER_EXTERNAL_URL || 'https://shohjahon-site.onrender.com').replace(/\/$/, '');
+
+const bot = new TelegramBot(token, { polling: false });
 const app = express();
+
+app.use(express.json({ limit: '1mb' }));
 
 const users = new Map();
 const freeUsed = new Set();
+const processing = new Set();
 
 const services = [
   '📢 Reklama',
@@ -22,10 +30,10 @@ const services = [
   '🎨 Rasm dizayni'
 ];
 
-bot.onText(/\/start/, (msg) => {
+bot.onText(/\/start/, async (msg) => {
   users.delete(msg.chat.id);
 
-  bot.sendMessage(
+  await bot.sendMessage(
     msg.chat.id,
     'Assalomu alaykum! Shohjahon Digital Studio botiga xush kelibsiz! Xizmatni tanlang:',
     {
@@ -47,7 +55,7 @@ async function askAI(question) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${groqKey}`
+        Authorization: `Bearer ${groqKey}`
       },
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
@@ -62,16 +70,16 @@ async function askAI(question) {
           }
         ],
         temperature: 0.7,
-        max_tokens: 1000
+        max_completion_tokens: 1000
       })
     }
   );
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     console.error('Groq API xatosi:', response.status, data);
-    throw new Error('Groq API javob bermadi');
+    throw new Error(data.error?.message || `Groq HTTP ${response.status}`);
   }
 
   return data.choices?.[0]?.message?.content ||
@@ -84,107 +92,198 @@ bot.on('message', async (msg) => {
 
   if (!text || text.startsWith('/')) return;
 
-  if (services.includes(text)) {
-    if (text === '🤖 Sun’iy intellekt') {
-      users.set(chatId, { mode: 'ai' });
+  const updateKey = `${chatId}:${msg.message_id}`;
 
-      return bot.sendMessage(
-        chatId,
-        freeUsed.has(chatId)
-          ? 'Bepul savolingiz ishlatildi. Keyingi savollar 15 000 so‘m.'
-          : 'Birinchi savolingiz bepul! Savolingizni yozing:'
-      );
-    }
+  if (processing.has(updateKey)) return;
+  processing.add(updateKey);
 
-    users.set(chatId, {
-      mode: 'order',
-      service: text,
-      step: 'name'
-    });
+  try {
+    if (services.includes(text)) {
+      if (text === '🤖 Sun’iy intellekt') {
+        users.set(chatId, { mode: 'ai' });
 
-    return bot.sendMessage(chatId, 'Ismingizni yozing:');
-  }
-
-  const user = users.get(chatId);
-
-  if (!user) {
-    return bot.sendMessage(
-      chatId,
-      'Avval /start bosib, xizmatni tanlang.'
-    );
-  }
-
-  if (user.mode === 'ai') {
-    if (freeUsed.has(chatId)) {
-      if (adminId) {
-        await bot.sendMessage(
-          adminId,
-          `AI xizmatiga to‘lov so‘rovi.\nFoydalanuvchi ID: ${chatId}\nSavol: ${text}`
+        return await bot.sendMessage(
+          chatId,
+          freeUsed.has(chatId)
+            ? 'Bepul savolingiz ishlatildi. Keyingi savollar 15 000 so‘m.'
+            : 'Birinchi savolingiz bepul! Savolingizni yozing:'
         );
       }
 
-      return bot.sendMessage(
+      users.set(chatId, {
+        mode: 'order',
+        service: text,
+        step: 'name'
+      });
+
+      return await bot.sendMessage(chatId, 'Ismingizni yozing:');
+    }
+
+    const user = users.get(chatId);
+
+    if (!user) {
+      return await bot.sendMessage(
         chatId,
-        'Bepul savolingiz ishlatildi. Keyingi savollar narxi 15 000 so‘m. To‘lov uchun administrator bilan bog‘laning.'
+        'Avval /start bosib, xizmatni tanlang.'
       );
     }
 
-    await bot.sendMessage(chatId, 'Savolingiz ko‘rib chiqilmoqda...');
+    if (user.mode === 'ai') {
+      if (freeUsed.has(chatId)) {
+        if (adminId) {
+          await bot.sendMessage(
+            adminId,
+            `AI xizmatiga to‘lov so‘rovi.\nFoydalanuvchi ID: ${chatId}\nSavol: ${text}`
+          );
+        }
 
-    try {
-      const answer = await askAI(text);
-
-      freeUsed.add(chatId);
-
-      return bot.sendMessage(
-        chatId,
-        `🤖 Javob:\n\n${answer}\n\nBirinchi savolingiz bepul bo‘ldi. Keyingi savollar 15 000 so‘m.`
-      );
-    } catch (error) {
-      console.error('AI xatosi:', error);
-
-      return bot.sendMessage(
-        chatId,
-        'AI bilan bog‘lanishda xatolik yuz berdi. Keyinroq urinib ko‘ring.'
-      );
-    }
-  }
-
-  if (user.mode === 'order') {
-    if (user.step === 'name') {
-      user.name = text;
-      user.step = 'phone';
-
-      return bot.sendMessage(chatId, 'Telefon raqamingizni yozing:');
-    }
-
-    if (user.step === 'phone') {
-      user.phone = text;
-      user.step = 'description';
-
-      return bot.sendMessage(chatId, 'Buyurtmangiz haqida yozing:');
-    }
-
-    if (user.step === 'description') {
-      const order =
-        `Yangi buyurtma!\nXizmat: ${user.service}\nIsm: ${user.name}\nTelefon: ${user.phone}\nBuyurtma: ${text}`;
-
-      if (adminId) {
-        await bot.sendMessage(adminId, order);
+        return await bot.sendMessage(
+          chatId,
+          'Bepul savolingiz ishlatildi. Keyingi savollar narxi 15 000 so‘m. To‘lov uchun administrator bilan bog‘laning.'
+        );
       }
 
-      users.delete(chatId);
+      await bot.sendMessage(chatId, 'Savolingiz ko‘rib chiqilmoqda...');
 
-      return bot.sendMessage(chatId, 'Buyurtmangiz qabul qilindi. Rahmat!');
+      try {
+        const answer = await askAI(text);
+        freeUsed.add(chatId);
+
+        return await bot.sendMessage(
+          chatId,
+          `🤖 Javob:\n\n${answer}\n\nBirinchi savolingiz bepul bo‘ldi. Keyingi savollar 15 000 so‘m.`
+        );
+      } catch (error) {
+        console.error('AI xatosi:', error);
+
+        return await bot.sendMessage(
+          chatId,
+          'AI bilan bog‘lanishda xatolik yuz berdi. Birozdan keyin qayta urinib ko‘ring.'
+        );
+      }
     }
+
+    if (user.mode === 'order') {
+      if (user.step === 'name') {
+        user.name = text;
+        user.step = 'phone';
+
+        return await bot.sendMessage(
+          chatId,
+          'Telefon raqamingizni yozing:'
+        );
+      }
+
+      if (user.step === 'phone') {
+        user.phone = text;
+        user.step = 'description';
+
+        return await bot.sendMessage(
+          chatId,
+          'Buyurtmangiz haqida yozing:'
+        );
+      }
+
+      if (user.step === 'description') {
+        const order =
+          `Yangi buyurtma!\nXizmat: ${user.service}\nIsm: ${user.name}\nTelefon: ${user.phone}\nBuyurtma: ${text}`;
+
+        if (adminId) {
+          await bot.sendMessage(adminId, order);
+        }
+
+        users.delete(chatId);
+
+        return await bot.sendMessage(
+          chatId,
+          'Buyurtmangiz qabul qilindi. Rahmat!'
+        );
+      }
+    }
+
+  } catch (error) {
+    console.error('Telegram xabarini qayta ishlash xatosi:', error);
+
+    try {
+      await bot.sendMessage(
+        chatId,
+        'Xatolik yuz berdi. Iltimos, qayta urinib ko‘ring.'
+      );
+    } catch (sendError) {
+      console.error(
+        'Telegramga javob yuborilmadi:',
+        sendError.message
+      );
+    }
+
+  } finally {
+    processing.delete(updateKey);
   }
 });
 
-app.get('/', (req, res) => {
-  res.send('Shohjahon Digital Bot ishlayapti!');
+app.get('/', (_req, res) => {
+  res.status(200).send('Shohjahon Digital Bot ishlayapti!');
 });
 
-app.listen(process.env.PORT || 3000, () => {
-  console.log('Server ishga tushdi');
+app.post(webhookPath, (req, res) => {
+  const suppliedSecret = req.get(
+    'x-telegram-bot-api-secret-token'
+  );
+
+  if (suppliedSecret !== webhookSecret) {
+    return res.sendStatus(401);
+  }
+
+  res.sendStatus(200);
+
+  try {
+    bot.processUpdate(req.body);
+  } catch (error) {
+    console.error('Webhook update xatosi:', error);
+  }
+});
+
+const server = app.listen(port, async () => {
+  console.log(`Server ${port} portda ishga tushdi`);
+
+  try {
+    const response = await fetch(
+      `https://api.telegram.org/bot${token}/setWebhook`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          url: `${publicUrl}${webhookPath}`,
+          secret_token: webhookSecret,
+          allowed_updates: ['message'],
+          drop_pending_updates: false
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(
+        result.description || `Telegram HTTP ${response.status}`
+      );
+    }
+
+    console.log('Telegram webhook muvaffaqiyatli sozlandi');
+
+  } catch (error) {
+    console.error(
+      'Telegram webhook sozlanmadi:',
+      error.message
+    );
+  }
+});
+
+process.on('SIGTERM', () => {
+  console.log('SIGTERM: server yopilmoqda');
+
+  server.close(() => process.exit(0));
 });
   
