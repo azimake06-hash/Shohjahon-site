@@ -664,7 +664,7 @@ Talablar:
       `❌ Slayd tayyorlashda xatolik:\n${error.message}\n\nQayta urinib ko‘ring.`
     );
   }
-
+}
 
 
 async function createServiceResult(userId, service, prompt, slideCount) {
