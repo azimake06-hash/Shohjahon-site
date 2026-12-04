@@ -737,4 +737,76 @@ bot.on('message', async msg => {
           '❌ Topshiriqni tayyorlashda xatolik yuz berdi. Administratorga xabar berildi.'
         );
 
+      }
+    }
+  } catch (err) {
+    console.error('Message handler xatosi:', err);
+  }
+});
+
+app.post('/telegram-webhook', (req, res) => {
+  const update = req.body;
+
+  if (!update || typeof update.update_id !== 'number') {
+    return res.sendStatus(400);
+  }
+
+  if (seenUpdates.has(update.update_id)) {
+    return res.sendStatus(200);
+  }
+
+  seenUpdates.add(update.update_id);
+
+  if (seenUpdates.size > 4000) {
+    seenUpdates.clear();
+  }
+
+  res.sendStatus(200);
+
+  bot.processUpdate(update);
+});
+
+app.get('/', (req, res) => {
+  res.send('Shohjahon Digital Studio bot ishlayapti!');
+});
+
+const server = app.listen(PORT, async () => {
+  console.log(`Server ${PORT} portda ishga tushdi`);
+
+  try {
+    if (!BASE_URL) {
+      throw new Error('RENDER_EXTERNAL_URL topilmadi');
+    }
+
+    const webhookUrl = `${BASE_URL}/telegram-webhook`;
+
+    const response = await fetch(
+      `https://api.telegram.org/bot${TOKEN}/setWebhook`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: webhookUrl })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(JSON.stringify(result));
+    }
+
+    console.log('Telegram webhook muvaffaqiyatli sozlandi');
+  } catch (err) {
+    console.error('Webhook xatosi:', err);
+  }
+});
+
+process.on('unhandledRejection', err => {
+  console.error('Kutilmagan xato:', err);
+});
+
+process.on('uncaughtException', err => {
+  console.error('Dastur xatosi:', err);
+});
+
     
