@@ -6,7 +6,7 @@ const express = require('express');
 const crypto = require('crypto');
 const PptxGenJS = require('pptxgenjs');
 const PDFDocument = require('pdfkit');
-
+const { PersistentMap, PersistentSet, initStorage } = require('./storage');
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const ADMIN_ID = String(process.env.ADMIN_CHAT_ID || '');
 const GROQ_KEY = process.env.GROQ_API_KEY;
@@ -36,15 +36,14 @@ const PRICES = {
 };
 
 const SLIDE_PRICE = 5000;
-const sessions = new Map();
-const payments = new Map();
-const orders = new Map();
-const referrals = new Map();
-const referralCounts = new Map();
-const bonusCredits = new Map();
-const rewarded = new Set();
-const seenUpdates = new Set();
-
+const sessions = new PersistentMap('sessions');
+const payments = new PersistentMap('payments');
+const orders = new PersistentMap('orders');
+const referrals = new PersistentMap('referrals');
+const referralCounts = new PersistentMap('referralCounts');
+const bonusCredits = new PersistentMap('bonusCredits');
+const rewarded = new PersistentSet('rewarded');
+const seenUpdates = new PersistentSet('seenUpdates');
 const money = n => `${Number(n).toLocaleString('en-US')} so‘m`;
 const isAdmin = id => String(id) === ADMIN_ID;
 
