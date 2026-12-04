@@ -1122,6 +1122,10 @@ const server = app.listen(PORT, async () => {
   console.log(`Server ${PORT} portda ishga tushdi`);
 
   try {
+    await initStorage([
+  sessions, payments, orders, referrals,
+  referralCounts, bonusCredits, rewarded, seenUpdates
+]);
     if (!BASE_URL) {
       throw new Error('RENDER_EXTERNAL_URL topilmadi');
     }
