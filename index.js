@@ -1001,12 +1001,14 @@ if (action === 'approve') {
     text: 'To‘lov tasdiqlandi'
   });
 
-  await bot.sendMessage(
-    customerId,
-    isSlide
-      ? '✅ To‘lov tasdiqlandi! Slayd mavzusingiz saqlandi.'
-      : '✅ To‘lov tasdiqlandi! Endi topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
-  );
+  if (isSlide && payment.details?.topic) {
+    await processTask(customerId, sessions.get(customerId), '');
+  } else {
+    await bot.sendMessage(
+      customerId,
+      '✅ To‘lov tasdiqlandi! Endi topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
+    );
+  }
 } else {
   payment.status = 'waiting_receipt';
   payments.set(customerId, payment);
