@@ -145,25 +145,82 @@ function freeLimit(service) {
   if (service === '💻 Dasturlash') return 0;
   return 2;
 }
-async function startPayment(userId, service, details = {}) {
-  const amount = service === '🎓 Slayd tayyorlash'
-    ? Number(details.count) * SLIDE_PRICE
-    : PRICES[service];
 
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Buyurtma summasi noto‘g‘ri');
+async function startPayment(userId, service, details = {}) {
+  const isSlide = service === '🎓 Slayd tayyorlash';
+  const count = isSlide ? Number(details.count) : 1;
+
+  if (isSlide && (!Number.isInteger(count) || count < 1 || count > 100)) {
+    throw new Error('Slayd soni noto‘g‘ri');
+  }
+
+  if (!isSlide && !Object.prototype.hasOwnProperty.call(PRICES, service)) {
+    throw new Error('Xizmat topilmadi');
+  }
+
+  const used = getFreeUses(userId, service);
+  const limit = freeLimit(service);
+
+  const freeUnits = isSlide
+    ? Math.min(Math.max(0, limit - used), count)
+    : (used < limit ? 1 : 0);
+
+  const availableBonus = Number(bonusCredits.get(String(userId)) || 0);
+  const bonusUsed =
+    service !== '💻 Dasturlash' &&
+    freeUnits === 0 &&
+    availableBonus > 0;
+
+  const billableUnits = isSlide
+    ? count - freeUnits
+    : (freeUnits > 0 || bonusUsed ? 0 : 1);
+
+  const amount = isSlide
+    ? billableUnits * SLIDE_PRICE
+    : (billableUnits === 0 ? 0 : PRICES[service]);
+
+  const paymentDetails = {
+    ...details,
+    count: isSlide ? count : undefined,
+    freeUnits,
+    bonusUsed
+  };
+
+  if (amount === 0) {
+    sessions.set(userId, {
+      mode: 'task',
+      service,
+      amount: 0,
+      count: isSlide ? count : undefined,
+      freeUnits,
+      bonusUsed,
+      prompt: isSlide ? details.topic : undefined
+    });
+
+    await bot.sendMessage(
+      userId,
+      isSlide
+        ? `✅ ${count} ta slayd buyurtmangiz qabul qilindi. Tayyorlashni boshlash uchun kuting.`
+        : `🎁 ${service} xizmati bepul. Endi topshiriq mavzusi va talablarini yuboring.`
+    );
+    return;
   }
 
   payments.set(userId, {
     service,
-    details,
+    details: paymentDetails,
     amount,
+    freeUnits,
+    bonusUsed,
     status: 'choose_method'
   });
 
   await bot.sendMessage(
     userId,
-    `🧾 Xizmat: ${service}\n${details.count ? `Slaydlar: ${details.count} ta\n` : ''}Jami: ${money(amount)}\n\nTo‘lov turini tanlang:`,
+    `🧾 Xizmat: ${service}\n` +
+    (isSlide ? `Slaydlar: ${count} ta\nBepul slaydlar: ${freeUnits} ta\n` : '') +
+    (bonusUsed ? '🎁 Bonus ishlatiladi\n' : '') +
+    `To‘lov summasi: ${money(amount)}\n\nTo‘lov turini tanlang:`,
     {
       reply_markup: {
         inline_keyboard: [
