@@ -129,7 +129,22 @@ async function askAI(prompt, systemPrompt) {
 
   return answer;
 }
+function freeUseKey(userId, service) {
+  return `${userId}:${service}`;
+}
 
+function getFreeUses(userId, service) {
+  return Number(freeUses.get(freeUseKey(userId, service)) || 0);
+}
+
+function setFreeUses(userId, service, count) {
+  freeUses.set(freeUseKey(userId, service), Number(count));
+}
+
+function freeLimit(service) {
+  if (service === '💻 Dasturlash') return 0;
+  return 2;
+}
 async function startPayment(userId, service, details = {}) {
   const amount = service === '🎓 Slayd tayyorlash'
     ? Number(details.count) * SLIDE_PRICE
