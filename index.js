@@ -767,7 +767,6 @@ async function createServiceResult(userId, service, prompt, slideCount) {
     await bot.sendMessage(userId, answer.slice(i, i + 3900));
   }
 }
-
 async function addReferral(newUserId, inviterId) {
   if (!inviterId || inviterId === newUserId || referrals.has(newUserId)) {
     return;
@@ -778,18 +777,13 @@ async function addReferral(newUserId, inviterId) {
   const total = (referralCounts.get(inviterId) || 0) + 1;
   referralCounts.set(inviterId, total);
 
-  if (total >= 3 && !rewarded.has(inviterId)) {
-    rewarded.add(inviterId);
-    bonusCredits.set(
-      inviterId,
-      (bonusCredits.get(inviterId) || 0) + 4
-    );
+  const currentBonus = Number(bonusCredits.get(String(inviterId)) || 0);
+  bonusCredits.set(String(inviterId), currentBonus + 1);
 
-    await bot.sendMessage(
-      inviterId,
-      '🎉 3 ta do‘st taklif qildingiz! Sizga 3 ta bepul xizmat imkoniyati va 1 ta qo‘shimcha bonus berildi.'
-    );
-  }
+  await bot.sendMessage(
+    inviterId,
+    `🎉 Yangi do‘st taklifingiz qabul qilindi! Sizga +1 bonus berildi. Jami takliflar: ${total} ta.`
+  );
 }
 async function processTask(userId, session, text = '') {
   const taskText = session.prompt || text;
