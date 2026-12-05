@@ -1132,7 +1132,7 @@ bot.on('message', async msg => {
 
       await bot.sendMessage(
         userId,
-        `🎁 Do‘stlaringizni taklif qiling:\nhttps://t.me/${me.username}?start=${userId}\n\n3 ta do‘st taklif qilsangiz 3 ta bepul xizmat imkoniyati va 1 ta bonus olasiz.`
+        `🎁 Do‘stlaringizni taklif qiling:\nhttps://t.me/${me.username}?start=${userId}\n\nHar bir yangi do‘st uchun +1 bonus olasiz!.`
       );
       return;
     }
