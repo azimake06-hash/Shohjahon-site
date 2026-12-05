@@ -786,7 +786,85 @@ async function addReferral(newUserId, inviterId) {
     );
   }
 }
+async function processTask(userId, session, text = '') {
+  const taskText = session.prompt || text;
 
+  if (!taskText.trim()) {
+    await bot.sendMessage(
+      userId,
+      'Topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
+    );
+    return;
+  }
+
+  const orderId = `${userId}_${Date.now()}`;
+
+  const order = {
+    id: orderId,
+    userId,
+    service: session.service,
+    status: 'processing',
+    amount: session.amount,
+    createdAt: new Date().toISOString()
+  };
+
+  orders.set(orderId, order);
+
+  await bot.sendMessage(
+    userId,
+    '⏳ Topshiriqingiz tayyorlanmoqda...'
+  );
+
+  try {
+    await createServiceResult(
+      userId,
+      session.service,
+      taskText,
+      session.count
+    );
+
+    order.status = 'completed';
+    orders.set(orderId, order);
+
+    if (session.freeUnits > 0) {
+      setFreeUses(
+        userId,
+        session.service,
+        getFreeUses(userId, session.service) + session.freeUnits
+      );
+    }
+
+    if (session.bonusUsed) {
+      const currentBonus = Number(
+        bonusCredits.get(String(userId)) || 0
+      );
+
+      bonusCredits.set(
+        String(userId),
+        Math.max(0, currentBonus - 1)
+      );
+    }
+
+    sessions.delete(userId);
+
+    await bot.sendMessage(
+      userId,
+      '✅ Xizmatingiz tayyor! Natijani tekshirib chiqing.',
+      mainKeyboard()
+    );
+
+  } catch (err) {
+    console.error('Topshiriq bajarish xatosi:', err);
+
+    order.status = 'error';
+    orders.set(orderId, order);
+
+    await bot.sendMessage(
+      userId,
+      '❌ Topshiriqni tayyorlashda xatolik yuz berdi. Bepul imkoniyatingiz sarflanmadi.'
+    );
+  }
+}
 bot.onText(/\/start(?:\s+(\d+))?/, async (msg, match) => {
   const userId = msg.chat.id;
 
