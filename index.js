@@ -43,6 +43,7 @@ const referrals = new PersistentMap('referrals');
 const referralCounts = new PersistentMap('referralCounts');
 const bonusCredits = new PersistentMap('bonusCredits');
 const rewarded = new PersistentSet('rewarded');
+const freeUses = new PersistentMap('freeUses');
 const seenUpdates = new PersistentSet('seenUpdates');
 const money = n => `${Number(n).toLocaleString('en-US')} so‘m`;
 const isAdmin = id => String(id) === ADMIN_ID;
@@ -1122,9 +1123,16 @@ const server = app.listen(PORT, async () => {
   console.log(`Server ${PORT} portda ishga tushdi`);
 
   try {
-    await initStorage([
-  sessions, payments, orders, referrals,
-  referralCounts, bonusCredits, rewarded, seenUpdates
+  await initStorage([
+  sessions,
+  payments,
+  orders,
+  referrals,
+  referralCounts,
+  bonusCredits,
+  freeUses,
+  rewarded,
+  seenUpdates
 ]);
     if (!BASE_URL) {
       throw new Error('RENDER_EXTERNAL_URL topilmadi');
