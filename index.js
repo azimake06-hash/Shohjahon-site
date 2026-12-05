@@ -1117,11 +1117,14 @@ bot.on('message', async msg => {
       return;
     }
 
+  
     if (session?.mode === 'task') {
-      if (!text.trim()) {
+      const taskText = session.prompt || text;
+
+      if (!taskText.trim()) {
         await bot.sendMessage(
           userId,
-          'Topshiriq talablarini matn ko‘rinishida yuboring.'
+          'Topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
         );
         return;
       }
@@ -1148,27 +1151,52 @@ bot.on('message', async msg => {
         await createServiceResult(
           userId,
           session.service,
-          text,
+          taskText,
           session.count
         );
 
         order.status = 'completed';
+        orders.set(orderId, order);
+
+        if (session.freeUnits > 0) {
+          setFreeUses(
+            userId,
+            session.service,
+            getFreeUses(userId, session.service) + session.freeUnits
+          );
+        }
+
+        if (session.bonusUsed) {
+          const currentBonus = Number(
+            bonusCredits.get(String(userId)) || 0
+          );
+
+          bonusCredits.set(
+            String(userId),
+            Math.max(0, currentBonus - 1)
+          );
+        }
+
+        sessions.delete(userId);
 
         await bot.sendMessage(
           userId,
-          '✅ Tayyor! Natijani tekshirib chiqing.',
+          '✅ Xizmatingiz tayyor! Natijani tekshirib chiqing.',
           mainKeyboard()
         );
+
       } catch (err) {
         console.error('Topshiriq bajarish xatosi:', err);
         order.status = 'error';
+        orders.set(orderId, order);
 
         await bot.sendMessage(
           userId,
-          '❌ Topshiriqni tayyorlashda xatolik yuz berdi. Administratorga xabar berildi.'
+          '❌ Topshiriqni tayyorlashda xatolik yuz berdi. Bepul imkoniyatingiz sarflanmadi.'
         );
-
       }
+    }
+    
     }
   } catch (err) {
     console.error('Message handler xatosi:', err);
