@@ -944,20 +944,7 @@ if (action === 'approve') {
 }
 return;
       
-      } else {
-        payment.status = 'waiting_receipt';
-        payments.set(customerId, payment);
-
-        await bot.answerCallbackQuery(query.id, {
-          text: 'Chek rad etildi'
-        });
-
-        await bot.sendMessage(
-          customerId,
-          '❌ Chek tasdiqlanmadi. Iltimos, to‘g‘ri chekni qayta yuboring.'
-        );
-      }
-      return;
+    
     }
 
     if (data === 'pay_humo' || data === 'pay_uzcard') {
