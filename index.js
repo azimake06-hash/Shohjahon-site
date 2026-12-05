@@ -763,8 +763,56 @@ async function createServiceResult(userId, service, prompt, slideCount) {
     systems[service] || 'Topshiriqni bajaring.'
   );
 
-  for (let i = 0; i < answer.length; i += 3900) {
-    await bot.sendMessage(userId, answer.slice(i, i + 3900));
+  if (service === '📝 Referat' || service === '📚 Mustaqil ish') {
+    const pdfBuffer = await new Promise((resolve, reject) => {
+      const doc = new PDFDocument({
+        size: 'A4',
+        margin: 50
+      });
+
+      const chunks = [];
+      doc.on('data', chunk => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+
+      doc.font('Helvetica-Bold')
+        .fontSize(18)
+        .text(service.replace(/[📝📚]/gu, '').trim(), {
+          align: 'center'
+        });
+
+      doc.moveDown();
+      doc.font('Helvetica')
+        .fontSize(11)
+        .text(`Mavzu: ${prompt.replace(/[‘’ʻʼ]/g, "'")}`);
+
+      doc.moveDown();
+      doc.fontSize(11).text(
+        String(answer)
+          .replace(/[‘’ʻʼ]/g, "'")
+          .replace(/[–—]/g, '-')
+          .replace(/•/g, '-'),
+        { align: 'justify', lineGap: 4 }
+      );
+
+      doc.end();
+    });
+
+    const isReferat = service === '📝 Referat';
+
+    await bot.sendDocument(
+      userId,
+      pdfBuffer,
+      { caption: '📄 Ishingiz PDF shaklida tayyor!' },
+      {
+        filename: isReferat ? 'Referat.pdf' : 'Mustaqil_ish.pdf',
+        contentType: 'application/pdf'
+      }
+    );
+  } else {
+    for (let i = 0; i < answer.length; i += 3900) {
+      await bot.sendMessage(userId, answer.slice(i, i + 3900));
+    }
   }
 }
 async function addReferral(newUserId, inviterId) {
