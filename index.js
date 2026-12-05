@@ -902,25 +902,48 @@ bot.on('callback_query', async query => {
         });
       }
 
-      if (action === 'approve') {
-        payment.status = 'approved';
-        payments.set(customerId, payment);
+    
+if (action === 'approve') {
+  payment.status = 'approved';
+  payments.set(customerId, payment);
 
-        sessions.set(customerId, {
-          mode: 'task',
-          service: payment.service,
-          amount: payment.amount,
-          count: payment.details.count
-        });
+  const isSlide = payment.service === '🎓 Slayd tayyorlash';
 
-        await bot.answerCallbackQuery(query.id, {
-          text: 'To‘lov tasdiqlandi'
-        });
+  sessions.set(customerId, {
+    mode: 'task',
+    service: payment.service,
+    amount: payment.amount,
+    count: payment.details?.count,
+    freeUnits: payment.freeUnits || 0,
+    bonusUsed: payment.bonusUsed || false,
+    prompt: isSlide ? payment.details?.topic : undefined
+  });
 
-        await bot.sendMessage(
-          customerId,
-          '✅ To‘lov tasdiqlandi! Endi topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
-        );
+  await bot.answerCallbackQuery(query.id, {
+    text: 'To‘lov tasdiqlandi'
+  });
+
+  await bot.sendMessage(
+    customerId,
+    isSlide
+      ? '✅ To‘lov tasdiqlandi! Slayd mavzusingiz saqlandi.'
+      : '✅ To‘lov tasdiqlandi! Endi topshiriq mavzusi va talablarini matn ko‘rinishida yuboring.'
+  );
+} else {
+  payment.status = 'waiting_receipt';
+  payments.set(customerId, payment);
+
+  await bot.answerCallbackQuery(query.id, {
+    text: 'Chek rad etildi'
+  });
+
+  await bot.sendMessage(
+    customerId,
+    '❌ Chek tasdiqlanmadi. Iltimos, to‘g‘ri chekni qayta yuboring.'
+  );
+}
+return;
+      
       } else {
         payment.status = 'waiting_receipt';
         payments.set(customerId, payment);
