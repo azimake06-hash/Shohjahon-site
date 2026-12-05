@@ -187,7 +187,7 @@ async function startPayment(userId, service, details = {}) {
   };
 
   if (amount === 0) {
-    sessions.set(userId, {
+    const freeSession = {
       mode: 'task',
       service,
       amount: 0,
@@ -195,14 +195,19 @@ async function startPayment(userId, service, details = {}) {
       freeUnits,
       bonusUsed,
       prompt: isSlide ? details.topic : undefined
-    });
+    };
 
-    await bot.sendMessage(
-      userId,
-      isSlide
-        ? `✅ ${count} ta slayd buyurtmangiz qabul qilindi. Tayyorlashni boshlash uchun kuting.`
-        : `🎁 ${service} xizmati bepul. Endi topshiriq mavzusi va talablarini yuboring.`
-    );
+    sessions.set(userId, freeSession);
+
+    if (isSlide && details.topic) {
+      await processTask(userId, freeSession, '');
+    } else {
+      await bot.sendMessage(
+        userId,
+        `🎁 ${service} xizmati bepul. Endi topshiriq mavzusi va talablarini yuboring.`
+      );
+    }
+
     return;
   }
 
