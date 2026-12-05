@@ -1250,7 +1250,7 @@ bot.on('message', async msg => {
       return;
     }
     
-    }
+    
   } catch (err) {
     console.error('Message handler xatosi:', err);
   }
